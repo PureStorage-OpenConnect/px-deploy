@@ -13,7 +13,7 @@
 
 STCYAML=".clusterName = \"px-deploy-$cluster\" | .monitoring.telemetry.enabled = false | .imagePullPolicy = \"IfNotPresent\" | .imageVersion = \"$px_version\""
 #STCYAML+=" | .miscArgs = \"-rt_opts small_conf=1\" | .storeV2Install = true"
-STCYAML+=" | .storeV2Install = true | .clusterAnnotations = \"portworx.io/preflight-check=true\" | .initialStorageNodes = 3"
+STCYAML+=" | .storeV2Install = true | .clusterAnnotations = \"portworx.io/preflight-check=true\""
 
 kubectl create namespace portworx
 
