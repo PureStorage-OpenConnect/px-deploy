@@ -61,3 +61,4 @@ ocp4_pull_secret: ""
 
 #env:
 #    licenses: "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX ..."
+#    DR_BUCKET: "[yourbucket]"
