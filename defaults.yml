@@ -10,7 +10,7 @@ tags: "project=pxdeploy"
 
 aws_region: eu-west-1
 aws_type: t3a.xlarge
-aws_ebs: "gp2:50"
+aws_ebs: "gp3:50"
 aws_access_key_id: ""
 aws_secret_access_key: "" 
 eks_version: "1.35"
