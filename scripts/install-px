@@ -1,7 +1,9 @@
 # Install Portworx
+#pxclouddrives="false"
+#px_store="v3"
 
-# If you want to use clouddrives, set the environment variable cloud_drive="type%3Dgp2%2Csize%3D150"
-# otherwise existing drives will be used
+#cloud=aws
+#aws_ebs="gp3:51"
 
 # To use a journal, set the environment variable journal=auto or journal=/dev/sdb
 
@@ -10,13 +12,36 @@
 # You can also set security=true
 
 # If you select cloud=vsphere, clouddrives will be provisioned from vsphere_disks
-
-STCYAML=".clusterName = \"px-deploy-$cluster\" | .monitoring.telemetry.enabled = false | .imagePullPolicy = \"IfNotPresent\" | .imageVersion = \"$px_version\""
-STCYAML+=" | .miscArgs = \"-rt_opts small_conf=1\" | .storeV2Install = true | .clusterAnnotations = \"portworx.io/preflight-check=true\""
-
 kubectl create namespace portworx
 
-if [ $cloud = vsphere ]; then
+STCYAML=".monitoring.telemetry.enabled = false | .imagePullPolicy = \"IfNotPresent\" | .imageVersion = \"$px_version\""
+
+if [ -f "/tmp/metro" ]; then
+  STCYAML+=" |.clusterName = \"metro-cluster\""
+  MISCARGS+=" -cluster_domain cluster-$cluster"
+else
+  STCYAML+=" |.clusterName = \"px-deploy-$cluster\""
+fi
+
+#default to store_v2
+if [ $px_store == "v1" ]; then
+  echo "using PX Store V1"
+  STCYAML+=" | .storeV2Install = false"
+else
+  echo "using PX Store V2"
+  STCYAML+=" | .storeV2Install = true | .clusterAnnotations = \"portworx.io/preflight-check=true\""
+  MISCARGS+=" -rt_opts small_conf=1"
+fi
+
+if [ $pxclouddrives == "false" ]; then
+  echo "using pre-provisioned drives"
+  STCYAML+=" | .drives = \"none\""
+else
+#prepare clouddrive syntax for different clouds
+echo "using px clouddrives"
+case $cloud in
+vsphere)
+echo "cloud is vsphere"
   VSPHERE_USER=$(base64 <<<$vsphere_user)
   VSPHERE_PASSWORD=$(base64 <<<$vsphere_password)
   kubectl apply -f - <<EOF
@@ -35,16 +60,25 @@ EOF
   done
   clouddrives=${clouddrives::-1}
   STCYAML+=" | .provider = \"vsphere\" | .drives = \"$clouddrives\" | .envVars = \"VSPHERE_INSECURE=true;VSPHERE_VCENTER=$vsphere_host;VSPHERE_VCENTER_PORT=443;VSPHERE_DATASTORE_PREFIX=$vsphere_datastore;VSPHERE_INSTALL_MODE=shared\""
-fi
+  ;;
 
-if [ $cloud = aws ]; then
-  echo "aws"
+aws)
+  echo "cloud is aws"
   for item in $aws_ebs; do
     IFS=: read -r type size <<< "$item"
-    clouddrives+="type=$type,size=$size,tags=pxd_uuid_cd=$pxd_uuid;"
+    clouddrives+="type=$type,size=$size,tags=pxd_uuid_cd:$pxd_uuid;"
   done
   clouddrives=${clouddrives::-1}
-  STCYAML+=" | .EKSInstall = true | .provider = \"aws\" | .drives = \"$clouddrives\" | .systemMetadataDevice = \"type=gp3,size=64,tags=pxd_uuid_cd=$pxd_uuid\""
+  STCYAML+=" | .EKSInstall = true | .provider = \"aws\" | .drives = \"$clouddrives\""
+  
+  [ "$px_store" != v1 ] && STCYAML+=" | .systemMetadataDevice = \"type=gp3,size=64,tags=pxd_uuid_cd:$pxd_uuid\""
+  
+  ;;
+
+*)
+echo "unknown cloud"
+  ;;
+esac
 fi
 
 #k8s_version=$((kubectl version --short 2>&1 || kubectl version) | awk -Fv '/Server Version: / {print $3}')
@@ -68,12 +102,12 @@ else
 fi
 
 [ "$journal" ] && url="$url&j=$journal"
-[ "$px_store" = v2 ] && url="$url&dmthin=true&md=type%3Dgp3%2Csize%3D64%2Ctags%3Dpxd_uuid_cd%3A$pxd_uuid"
-[ "$px_suffix" ] && url="$url&$px_suffix"
+
 [ "$vsphere_suffix" ] && url="$url&$vsphere_suffix"
 [ "$platform" = ocp4 ] && url="$url&r=17001"
 [ "$security" = true ] && url="$url&security=true"
-[ "$etcd" = EXTERNAL ] && url="$url&k=etcd:http://$(grep master-1 /etc/hosts | cut -d\  -f1):2382"
+
+[ "$etcd" = EXTERNAL ] && STCYAML+=" | .etcdEndPoint=\"etcd:http://$(grep master-1 /etc/hosts | cut -d\  -f1):2382\""
 
 if [ "$platform" = ocp4 ]; then
   STCYAML=".deployOperator = false"
@@ -131,12 +165,8 @@ if [ "$platform" = aks ]; then
   kubectl create secret generic -n portworx px-azure --from-literal=AZURE_TENANT_ID=$azure_tenant_id --from-literal=AZURE_CLIENT_ID=$azure_client_id --from-literal=AZURE_CLIENT_SECRET=$azure_client_secret
 fi
 
-echo StorageCluster from $url
-curl -sko /tmp/px.yml $url
-sed -i 's/namespace: kube-system/namespace: portworx/' /tmp/px.yml
-sed -i 's/imagePullPolicy: Always/imagePullPolicy: IfNotPresent/' /tmp/px.yml
-sed -i '/annotations:/a\    portworx.io/health-check: "skip"' /tmp/px.yml
-[ -f "/tmp/metro" ] && clusterdomain=$(cat /tmp/metro) && sed -i '/  annotations:/a\ \ \ \ '"$clusterdomain"'' /tmp/px.yml
+#sed -i '/annotations:/a\    portworx.io/health-check: "skip"' /tmp/px.yml
+#[ -f "/tmp/metro" ] && clusterdomain=$(cat /tmp/metro) && sed -i '/  annotations:/a\ \ \ \ '"$clusterdomain"'' /tmp/px.yml
 
 # check if CRDs are created
 #while ! kubectl wait --for condition=established crd/storageclusters.core.libopenstorage.org; do
@@ -148,9 +178,13 @@ sed -i '/annotations:/a\    portworx.io/health-check: "skip"' /tmp/px.yml
 #sleep 60
 #kubectl label node portworx.io/provision-storage-node=unsafe --all --overwrite
 
+if [[ -v MISCARGS ]]; then
+  STCYAML+=" | .miscArgs = \"$MISCARGS\""
+fi
+
 echo $STCYAML > /tmp/STCYAML.txt
 yq --null-input "$STCYAML" > /tmp/values.yaml
-
+exit
 helm install --wait portworx -f /tmp/values.yaml /assets/px-helm/portworx
 
 #kubectl apply -f /tmp/px.yml
