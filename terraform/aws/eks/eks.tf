@@ -230,8 +230,13 @@ resource "aws_eks_node_group" "worker-node-group" {
    aws_iam_role_policy_attachment.AmazonEKS_CNI_Policy,
    aws_iam_role_policy_attachment.AmazonEC2ContainerRegistryReadOnly,
   ]
+
   tags = {
     Name = format("%s-%s-%s",var.name_prefix,var.config_name, each.key)
+  }
+
+  labels = {
+    "portworx.io/provision-storage-node"="unsafe"
   }
  }
 

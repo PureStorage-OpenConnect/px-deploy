@@ -42,6 +42,9 @@ resource "google_container_cluster" "gke" {
     disk_type    = "pd-standard"
     disk_size_gb = 50
     oauth_scopes = [ "compute-rw" ,"storage-ro"]
+    labels = {
+    "portworx.io/provision-storage-node"="unsafe"
+  }
   }
   
   cluster_autoscaling {

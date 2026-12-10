@@ -5,13 +5,18 @@
 #cloud=aws
 #aws_ebs="gp3:51"
 
+# TODO: instructions how to update helm chart in assets
+# if clouddrives configured do not create disks in TF
+# document changes in behaviour (clouddrives & v2 by default)
+# ocp
+# disable telemetry 
+
 # To use a journal, set the environment variable journal=auto or journal=/dev/sdb
 
 # Default secrets store is k8s; can also set environment variable secrets=vault
 
 # You can also set security=true
 
-# If you select cloud=vsphere, clouddrives will be provisioned from vsphere_disks
 kubectl create namespace portworx
 
 STCYAML=".monitoring.telemetry.enabled = false | .imagePullPolicy = \"IfNotPresent\" | .imageVersion = \"$px_version\""
@@ -75,6 +80,18 @@ aws)
   
   ;;
 
+gcp)
+  echo "cloud is gcp"
+  for item in $gcp_disks; do
+    IFS=: read -r type size <<< "$item"
+    clouddrives+="type=$type,size=$size,tags=pxd_uuid_cd:$pxd_uuid;"
+  done
+  clouddrives=${clouddrives::-1}
+  STCYAML+=" | .GKEInstall = true | .provider = \"gce\" | .drives = \"$clouddrives\""
+  
+  [ "$px_store" != v1 ] && STCYAML+=" | .systemMetadataDevice = \"type=pd-balanced,size=64,tags=pxd_uuid_cd:$pxd_uuid\""
+  
+  ;;
 *)
 echo "unknown cloud"
   ;;
@@ -184,7 +201,7 @@ fi
 
 echo $STCYAML > /tmp/STCYAML.txt
 yq --null-input "$STCYAML" > /tmp/values.yaml
-exit
+
 helm install --wait portworx -f /tmp/values.yaml /assets/px-helm/portworx
 
 #kubectl apply -f /tmp/px.yml
