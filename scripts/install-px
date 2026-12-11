@@ -47,24 +47,25 @@ echo "using px clouddrives"
 case $cloud in
 vsphere)
 echo "cloud is vsphere"
-  VSPHERE_USER=$(base64 <<<$vsphere_user)
-  VSPHERE_PASSWORD=$(base64 <<<$vsphere_password)
-  kubectl apply -f - <<EOF
-apiVersion: v1
-kind: Secret
-metadata:
-  name: px-vsphere-secret
-  namespace: portworx
-type: Opaque
-data:
-  VSPHERE_USER: $VSPHERE_USER
-  VSPHERE_PASSWORD: $VSPHERE_PASSWORD
-EOF
+#  VSPHERE_USER=$(base64 <<<$vsphere_user)
+#  VSPHERE_PASSWORD=$(base64 <<<$vsphere_password)
+#  kubectl apply -f - <<EOF
+#apiVersion: v1
+#kind: Secret
+#metadata:
+#  name: px-vsphere-secret
+#  namespace: portworx
+#type: Opaque
+#data:
+#  VSPHERE_USER: $VSPHERE_USER
+#  VSPHERE_PASSWORD: $VSPHERE_PASSWORD
+#EOF
   for i in $vsphere_disks; do
     clouddrives+="type=thin,size=$i;"
   done
   clouddrives=${clouddrives::-1}
   STCYAML+=" | .provider = \"vsphere\" | .drives = \"$clouddrives\" | .envVars = \"VSPHERE_INSECURE=true;VSPHERE_VCENTER=$vsphere_host;VSPHERE_VCENTER_PORT=443;VSPHERE_DATASTORE_PREFIX=$vsphere_datastore;VSPHERE_INSTALL_MODE=shared\""
+  kubectl create secret generic px-vsphere-secret -n portworx --from-literal=VSPHERE_USER=$vsphere_user --from-literal=VSPHERE_PASSWORD=$vsphere_password
   ;;
 
 aws)
@@ -92,6 +93,22 @@ gcp)
   [ "$px_store" != v1 ] && STCYAML+=" | .systemMetadataDevice = \"type=pd-balanced,size=64,tags=pxd_uuid_cd:$pxd_uuid\""
   
   ;;
+
+azure)
+  echo "cloud is azure"
+  for item in $azure_disks; do
+    IFS=: read -r type size <<< "$item"
+    clouddrives+="type=$type,size=$size,tags=pxd_uuid_cd:$pxd_uuid;"
+  done
+  clouddrives=${clouddrives::-1}
+  STCYAML+=" | .AKSInstall = true | .provider = \"azure\" | .drives = \"$clouddrives\""
+  
+  [ "$px_store" != v1 ] && STCYAML+=" | .systemMetadataDevice = \"type=StandardSSD_LRS,size=64,tags=pxd_uuid_cd:$pxd_uuid\""
+
+  kubectl create secret generic px-azure -n portworx --from-literal=AZURE_CLIENT_ID=$azure_client_id --from-literal=AZURE_CLIENT_SECRET=$azure_client_secret --from-literal=AZURE_TENANT_ID=$azure_tenant_id 
+
+  ;;
+
 *)
 echo "unknown cloud"
   ;;
@@ -106,10 +123,6 @@ fi
 #  if [ "$cloud" = "azure" ]; then
 #    url="$url&e=AZURE_CLIENT_ID%3D$azure_client_id%2CAZURE_CLIENT_SECRET%3D$azure_client_secret%2CAZURE_TENANT_ID%3D$azure_tenant_id"
 #  fi
-#  url="$url&s=%22$cloud_drive%2Ctags%3Dpxd_uuid_cd%3A$pxd_uuid%22&mz=0&kd=$cloud_drive%2Ctags%3Dpxd_uuid_cd%3A$pxd_uuid"
-#  [ "$cloud" = aws ] && url="$url&eks=true"
-#  [ "$cloud" = gcp ] && url="$url&gke=true"
-#  [ "$cloud" = azure ] && url="$url&aks=true"
 #fi
 
 if [ "$promop" = false ] || [ "$platform" = ocp4 ]; then
@@ -120,7 +133,6 @@ fi
 
 [ "$journal" ] && url="$url&j=$journal"
 
-[ "$vsphere_suffix" ] && url="$url&$vsphere_suffix"
 [ "$platform" = ocp4 ] && url="$url&r=17001"
 [ "$security" = true ] && url="$url&security=true"
 
