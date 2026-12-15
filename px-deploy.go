@@ -142,6 +142,34 @@ type Predelete_Status_Return struct {
 	errormsg string
 }
 
+type replacement struct {
+	pattern *regexp.Regexp
+	with    string
+}
+
+var replacements = []replacement{
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*aws_type:\s*)t3\.large[ \t]*$`),
+		with:    "${1}t3a.xlarge",
+	},
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*aws_ebs:\s*)"gp2:50"[ \t]*$`),
+		with:    `${1}"gp3:50"`,
+	},
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*azure_disks:\s*)"Standard_LRS:50"[ \t]*$`),
+		with:    `${1}"StandardSSD_LRS:50"`,
+	},
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*gcp_disks:\s*)"pd-standard:50"[ \t]*$`),
+		with:    `${1}"pd-balanced:50"`,
+	},
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*vsphere_cpu:\s*)2[ \t]*$`),
+		with:    `${1}4`,
+	},
+}
+
 var Reset = "\033[0m"
 var White = "\033[97m"
 var Red = "\033[31m"
@@ -190,6 +218,24 @@ func main() {
 
 			if config.Aws_Tags != "" {
 				fmt.Printf("Parameter 'aws_tags: %s' is deprecated and will be ignored. Please change to 'tags: %s'  in ~/.px-deploy/defaults.yml \n", config.Aws_Tags, config.Aws_Tags)
+			}
+
+			// px-deploy v7 needs new defaults for instances and disks
+			// fix this in-flight
+			if config.Px_Store != "v1" {
+				if (config.Aws_Type == "t3.large") || (config.Aws_Ebs == "gp2:50") || config.Gcp_Disks == "pd-standard:50" || config.Azure_Disks == "Standard_LRS:50" || config.Vsphere_Cpu == "2" {
+					fmt.Println("Found old resource default settings. Will replace now in defaults.yml")
+					changed, err := UpdateDefaults(&config)
+					if err != nil {
+						die(err.Error())
+					}
+					if changed {
+						fmt.Println("defaults.yml updated to new default resource values")
+						config = parse_yaml("defaults.yml")
+					}
+				}
+			} else {
+				fmt.Println("px_store=v1 is set. not checking/replacing new defaults.yml resource defaults")
 			}
 
 			check_for_recommended_settings(&config)
@@ -2199,4 +2245,31 @@ func sync_repository() {
 	if errapply != nil {
 		fmt.Println(Red + "ERROR: failed to sync container repo to .px-deploy repo" + Reset)
 	}
+}
+
+func UpdateDefaults(config *Config) (bool, error) {
+	path := "defaults.yml"
+	info, err := os.Stat(path)
+	if err != nil {
+		return false, fmt.Errorf("stat %s: %w", path, err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", path, err)
+	}
+
+	updated := data
+	for _, r := range replacements {
+		updated = r.pattern.ReplaceAll(updated, []byte(r.with))
+	}
+
+	if string(updated) == string(data) {
+		return false, nil // nothing to replace
+	}
+
+	if err := os.WriteFile(path, updated, info.Mode().Perm()); err != nil {
+		return false, fmt.Errorf("write %s: %w", path, err)
+	}
+	return true, nil
 }
