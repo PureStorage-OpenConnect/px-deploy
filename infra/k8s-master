@@ -45,7 +45,7 @@ kubectl config set-context --current --namespace=default
 
 # on aws ec2 install aws-load-balancer-controller and external-dns
 if [ $cloud = aws ] && [ $platform != eks ]; then
-    bash /assets/aws-load-balancer-controller.sh
+    source /assets/aws-load-balancer-controller.sh
     echo "Applying external-dns for domain $ocp4_domain"
     sed s/DOMAIN/$ocp4_domain/g /assets/external-dns.tmpl | kubectl apply -f -
 fi
