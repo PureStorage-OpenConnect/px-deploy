@@ -11,9 +11,10 @@ helm install aws-load-balancer-controller eks/aws-load-balancer-controller -n ku
   --set clusterName=$lbc_clustername \
   --set feature-gates=ServiceTypeLoadBalancerOnly=true \
   --set defaultLoadBalancerScheme=internet-facing \
-  --set defaultTags.pxd_uuid=$pxd_uuid \
+  --set defaultTags.pxd_uuid=$pxd_uuid,$tags \
   --set controllerConfig.featureGates.ALBGatewayAPI=false \
   --set controllerConfig.featureGates.NLBGatewayAPI=false \
+  --set controllerConfig.featureGates.NLBSecurityGroup=false \
   --set replicaCount=1 \
   --set vpcId=$vpcid \
   --set region=$aws_region $lbc_extra
