@@ -261,17 +261,17 @@ func gcp_create_variables(config *Config) []string {
 	var tf_variables_eks []string
 	var pxduser string
 
-	// create EBS definitions
-	// split ebs definition by spaces and range the results
-
-	ebs := strings.Fields(config.Gcp_Disks)
-	for _, val := range ebs {
-		// split by : and create common .tfvars entry for all nodes
-		entry := strings.Split(val, ":")
-		tf_var_ebs = append(tf_var_ebs, "      {\n        ebs_type = \""+entry[0]+"\"\n        ebs_size = \""+entry[1]+"\"\n      },")
+	// create Terraform pre-provisioned disk definitions (if clouddrives not used)
+	// split gcp_disks definition by spaces and range the results
+	if !config.PxCloudDrives {
+		ebs := strings.Fields(config.Gcp_Disks)
+		for _, val := range ebs {
+			// split by : and create common .tfvars entry for all nodes
+			entry := strings.Split(val, ":")
+			tf_var_ebs = append(tf_var_ebs, "      {\n        ebs_type = \""+entry[0]+"\"\n        ebs_size = \""+entry[1]+"\"\n      },")
+		}
+		// other node ebs processing happens in cluster/node loop
 	}
-	// other node ebs processing happens in cluster/node loop
-
 	// AWS default tagging
 	tf_var_tags = append(tf_var_tags, "aws_tags = {")
 

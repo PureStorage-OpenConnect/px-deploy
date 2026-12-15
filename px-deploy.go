@@ -48,6 +48,8 @@ type Config struct {
 	Nodes                    string
 	K8s_Version              string
 	Px_Version               string
+	PxCloudDrives            bool
+	Px_Store                 string
 	Pxd_uuid                 uuid.UUID
 	DryRun                   bool
 	NoSync                   bool
@@ -490,6 +492,7 @@ func main() {
 	cmdCreate.Flags().StringVarP(&flags.Nodes, "nodes", "N", "", "number of nodes to be deployed in each cluster (default "+defaults.Nodes+")")
 	cmdCreate.Flags().StringVarP(&flags.K8s_Version, "k8s_version", "k", "", "Kubernetes version to be deployed (default "+defaults.K8s_Version+")")
 	cmdCreate.Flags().StringVarP(&flags.Px_Version, "px_version", "P", "", "Portworx version to be deployed (default "+defaults.Px_Version+")")
+	cmdCreate.Flags().StringVarP(&flags.Px_Store, "px_store", "", "v2", " v1 | v2")
 	cmdCreate.Flags().StringVarP(&flags.Aws_Type, "aws_type", "", "", "AWS type for each node (default "+defaults.Aws_Type+")")
 	cmdCreate.Flags().StringVarP(&flags.Aws_Ebs, "aws_ebs", "", "", "space-separated list of EBS volumes to be attached to worker nodes, eg \"gp2:20 standard:30\" (default "+defaults.Aws_Ebs+")")
 	cmdCreate.Flags().StringVarP(&flags.Aws_Region, "aws_region", "", "", "AWS Region (default "+defaults.Aws_Region+")")
@@ -515,6 +518,7 @@ func main() {
 	cmdCreate.Flags().StringVarP(&flags.Ssh_Pub_Key, "ssh_pub_key", "", "", "ssh public key which will be added for root access on each node")
 	cmdCreate.Flags().StringVarP(&createEnv, "env", "e", "", "Comma-separated list of environment variables to be passed, for example foo=bar,abc=123")
 	cmdCreate.Flags().BoolVarP(&flags.DryRun, "dry_run", "d", false, "dry-run, create local files only. Works only on aws / azure")
+	cmdCreate.Flags().BoolVarP(&flags.PxCloudDrives, "pxclouddrives", "", true, "create px clouddrives. true | false")
 	cmdCreate.Flags().BoolVarP(&flags.NoSync, "no_sync", "", false, "do not sync assets/infra/scripts/templates from container to local dir, allows to change local scripts")
 	cmdCreate.Flags().BoolVarP(&flags.IgnoreVersion, "ignore_version", "", false, "ignore if not running the latest px-deploy release")
 	cmdCreate.Flags().BoolVarP(&flags.Lock, "lock", "", false, "protect deployment from deletion. run px-deploy unlock -n ... before deletion")
@@ -1782,6 +1786,7 @@ func write_nodescripts(config Config) {
 			}
 		}
 	}
+	tf_env_script = append(tf_env_script, "export pxclouddrives=\""+strconv.FormatBool(config.PxCloudDrives)+"\"\n"...)
 	tf_env_script = append(tf_env_script, "export pxd_uuid=\""+config.Pxd_uuid.String()+"\"\n"...)
 	// get cluster specific node overrides
 	// not possible to set in env as cloud-init doesnt seem to run on full bash, so array not working

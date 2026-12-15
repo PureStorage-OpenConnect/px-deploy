@@ -14,17 +14,18 @@ func azure_create_variables(config *Config) []string {
 	var tf_cluster_nodes string
 	var tf_var_ebs []string
 	var tf_var_tags []string
-	// create Azure Disks definitions
+	// create Terraform pre-provisioned Disk definitions (if clouddrives not used)
 	// split Azure Disks definition by spaces and range the results
 
-	ebs := strings.Fields(config.Azure_Disks)
-	for _, val := range ebs {
-		// split by : and create common .tfvars entry for all nodes
-		entry := strings.Split(val, ":")
-		tf_var_ebs = append(tf_var_ebs, "      {\n        type = \""+entry[0]+"\"\n        size = \""+entry[1]+"\"\n      },")
+	if !config.PxCloudDrives {
+		ebs := strings.Fields(config.Azure_Disks)
+		for _, val := range ebs {
+			// split by : and create common .tfvars entry for all nodes
+			entry := strings.Split(val, ":")
+			tf_var_ebs = append(tf_var_ebs, "      {\n        type = \""+entry[0]+"\"\n        size = \""+entry[1]+"\"\n      },")
+		}
+		// other node ebs processing happens in cluster/node loop
 	}
-	// other node ebs processing happens in cluster/node loop
-
 	// set default tagging
 	tf_var_tags = append(tf_var_tags, "azure_tags = {")
 

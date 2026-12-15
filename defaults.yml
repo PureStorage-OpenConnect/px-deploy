@@ -27,7 +27,7 @@ gke_version: "1.35"
 
 azure_region: uksouth
 azure_type: Standard_B2ms
-azure_disks: "Standard_LRS:50"
+azure_disks: "StandardSSD_LRS:50"
 #azure_disks: "Standard_LRS:50 Premium_LRS:50"
 azure_client_secret: ""
 azure_client_id: ""

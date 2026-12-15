@@ -1,6 +1,9 @@
 # Install Portworx
+# Maintenance Note:
+# when changing px_version make sure to run update_px_helm.sh to update helm chart to latest version 
+#
 
-# TODO: instructions how to update helm chart in assets
+# TODO:
 # if clouddrives configured do not create disks in TF
 # document changes in behaviour (clouddrives & v2 by default)
 # disable telemetry 
@@ -92,8 +95,7 @@ else
   STCYAML+=" | .monitoring.prometheus.enabled = true"
 fi
 
-#[ "$platform" = ocp4 ] && url="$url&r=17001"
-[ "$security" = true ] && url="$url&security=true"
+[ "$security" = true ] && STCYAML+=" | .security.enabled = true"
 
 [ "$etcd" = EXTERNAL ] && STCYAML+=" | .etcdEndPoint=\"etcd:http://$(grep master-1 /etc/hosts | cut -d\  -f1):2382\""
 
