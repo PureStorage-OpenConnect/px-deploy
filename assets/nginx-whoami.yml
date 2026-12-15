@@ -1,0 +1,155 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: nginx
+---
+kind: PersistentVolumeClaim
+apiVersion: v1
+metadata:
+  name: nginx-pvc
+  namespace: nginx
+spec:
+  storageClassName: px-csi-db
+  accessModes:
+    - ReadWriteMany
+  resources:
+    requests:
+      storage: 50Gi
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: html
+  namespace: nginx
+data:
+  index.php: |-
+    <?php
+    header('Content-Type: text/plain');
+    echo "Node: " . getenv('NODE_NAME') . "\n";
+    echo "Pod:  " . getenv('POD_NAME') . "\n";
+    echo "Pod IP: " . getenv('POD_IP') . "\n";
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: nginx-conf
+  namespace: nginx
+data:
+  default.conf: |-
+    server {
+        listen 80;
+        root /usr/share/nginx/html;
+        index index.php;
+
+        location / {
+            try_files $uri $uri/ /index.php?$query_string;
+        }
+
+        location ~ \.php$ {
+            # php-fpm runs in the same pod
+            fastcgi_pass 127.0.0.1:9000;
+            fastcgi_index index.php;
+            include fastcgi_params;
+            fastcgi_param SCRIPT_FILENAME $document_root$fastcgi_script_name;
+        }
+    }
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: php-fpm-conf
+  namespace: nginx
+data:
+  # Let PHP see the container's environment variables (off by default)
+  zz-env.conf: |-
+    [www]
+    clear_env = no
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: nginx-deployment
+  namespace: nginx
+spec:
+  selector:
+    matchLabels:
+      app: nginx
+  replicas: 3
+  template:
+    metadata:
+      labels:
+        app: nginx
+    spec:
+      containers:
+      - name: nginx
+        image: nginx:latest
+        ports:
+        - containerPort: 80
+        volumeMounts:
+        - mountPath: /usr/share/nginx/html
+          name: nginx-pvc
+        - mountPath: /etc/nginx/conf.d/default.conf
+          name: nginx-conf
+          subPath: default.conf
+      - name: php-fpm
+        image: php:8.3-fpm
+        env:
+        - name: NODE_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: spec.nodeName
+        - name: POD_NAME
+          valueFrom:
+            fieldRef:
+              fieldPath: metadata.name
+        - name: POD_IP
+          valueFrom:
+            fieldRef:
+              fieldPath: status.podIP
+        volumeMounts:
+        # Same path as in nginx so SCRIPT_FILENAME resolves
+        - mountPath: /usr/share/nginx/html
+          name: nginx-pvc
+        - mountPath: /usr/local/etc/php-fpm.d/zz-env.conf
+          name: php-fpm-conf
+          subPath: zz-env.conf
+      initContainers:
+      - name: nginx-init
+        image: nginx:latest
+        command: [ 'sh', '-c', "cp -r /html/* /usr/share/nginx/html/" ]
+        volumeMounts:
+        - mountPath: /usr/share/nginx/html
+          name: nginx-pvc
+        - mountPath: /html/index.php
+          name: nginx-html
+          subPath: index.php
+      volumes:
+      - name: nginx-pvc
+        persistentVolumeClaim:
+          claimName: nginx-pvc
+      - name: nginx-html
+        configMap:
+          name: html
+      - name: nginx-conf
+        configMap:
+          name: nginx-conf
+      - name: php-fpm-conf
+        configMap:
+          name: php-fpm-conf
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: nginx
+  namespace: nginx
+  labels:
+    app: nginx
+spec:
+  type: NodePort
+  ports:
+  - name: http
+    protocol: TCP
+    port: 80
+    nodePort: 30080
+  selector:
+    app: nginx
