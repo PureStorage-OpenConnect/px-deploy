@@ -1,7 +1,0 @@
-kubectl exec deploy/postgres -n postgres -- createdb pxdemo
-
-kubectl exec deploy/postgres -n postgres -- psql -l
-
-kubectl exec deploy/postgres -n postgres -- pgbench -i -s 50 pxdemo
-
-kubectl exec deploy/postgres -n postgres -- psql pxdemo -c 'select count(*) from pgbench_accounts'

@@ -1,3 +1,13 @@
+### Installation
+
+kubectl exec deploy/postgres -n postgres -- createdb pxdemo
+
+kubectl exec deploy/postgres -n postgres -- psql -l
+
+kubectl exec deploy/postgres -n postgres -- pgbench -i -s 50 pxdemo
+
+kubectl exec deploy/postgres -n postgres -- psql pxdemo -c 'select count(*) from pgbench_accounts'
+
 ### Snapshots
 
 kubectl exec deploy/postgres -n postgres -- psql -c 'drop database pxdemo'
@@ -21,22 +31,6 @@ pxctl cloudsnap status
 storkctl get volumesnapshots -n postgres
 
 kubectl exec deploy/postgres-cloudsnap -n postgres -- psql pxdemo -c 'select count(*) from pgbench_accounts'
-
-### Stateful Application Backups
-
-kubectl exec deploy/postgres -n backup-lab -- createdb pxdemo
-
-kubectl exec deploy/postgres -n backup-lab -- pgbench -i -s 50 pxdemo
-
-kubectl exec deploy/postgres -n backup-lab -- psql pxdemo -c 'select count(*) from pgbench_accounts'
-
-kubectl get backuplocation -n backup-lab
-
-storkctl get backuplocation -n backup-lab
-
-storkctl get applicationbackups -n backup-lab
-
-storkctl get applicationrestores -n backup-lab
 
 ### Migrating Stateful Applications
 
