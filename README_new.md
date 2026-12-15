@@ -4,6 +4,14 @@ This will deploy one or more clusters in the cloud, with optional post-install t
 
 > [!CAUTION]
 > The intended purpose of PX-Deploy is to provision demo and lab clusters as quickly as possible and then destroy them when the session is complete. Nothing should be considered suitable for production.
+>
+> **Updating from v6 to v7**
+> 
+> v7 now defaults to PX-Store V2. Some default resources have changed. If you did not modify ./px-deploy/defaults.yml's values of aws_type,aws_ebs,azure_disks,gcp_disks or vsphere_cpu they will be updated automatically. 
+>
+> If you did change them, please validate & correct using the new values in the github repo defaults.yml or your local .px-deploy/versions.yml
+> 
+> otherwise deployment of portworx might fail
 
 # Supported platforms
 
