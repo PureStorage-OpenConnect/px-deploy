@@ -1,14 +1,7 @@
-# Install Portworx
+# Install Portworx using helm
 # Maintenance Note:
 # when changing px_version make sure to run update_px_helm.sh to update helm chart to latest version 
 #
-
-# TODO:
-# if clouddrives configured do not create disks in TF
-# document changes in behaviour (clouddrives & v2 by default)
-# disable telemetry 
-
-# You can also set security=true
 
 kubectl create namespace portworx
 
