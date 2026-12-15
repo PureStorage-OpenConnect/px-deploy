@@ -26,7 +26,33 @@ cd /root/ocp4
 while [ ! -f "/tmp/ocp4-install-config.yaml" ]; do sleep 5; done
 cp /tmp/ocp4-install-config.yaml /root/ocp4/install-config.yaml
 
-echo "cd /root/ocp4 ; openshift-install destroy cluster" >> /px-deploy/platform-delete/ocp4.sh
+cat <<EOF1 >/px-deploy/platform-delete/ocp4.sh
+ocp4_domain="$ocp4_domain"
+cluster="$cluster"
+name="$name"
+EOF1
+cat <<\EOF1 >>/px-deploy/platform-delete/ocp4.sh
+ELB=$(oc get svc router-default -n openshift-ingress -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name "$ocp4_domain" \
+  --query "HostedZones[?Name=='$ocp4_domain.' && Config.PrivateZone==\`false\`].Id" \
+  --output text | cut -d/ -f3)
+aws route53 change-resource-record-sets --hosted-zone-id "$ZONE_ID" --change-batch "$(cat <<EOF2
+{
+  "Comment": "Remove OpenShift console and oauth custom hostnames",
+  "Changes": [
+    {"Action": "DELETE", "ResourceRecordSet": {
+      "Name": "console${cluster}-${name}.${ocp4_domain}", "Type": "CNAME", "TTL": 300,
+      "ResourceRecords": [{"Value": "$ELB"}]}},
+    {"Action": "DELETE", "ResourceRecordSet": {
+      "Name": "oauth${cluster}-${name}.${ocp4_domain}", "Type": "CNAME", "TTL": 300,
+      "ResourceRecords": [{"Value": "$ELB"}]}}
+  ]
+}
+EOF2
+)"
+cd /root/ocp4
+openshift-install destroy cluster
+EOF1
 
 openshift-install create cluster --log-level=debug
 if [ $? -ne 0 ]; then
@@ -37,7 +63,11 @@ mkdir /root/.kube
 cp /root/ocp4/auth/kubeconfig /root/.kube/config
 chmod 600 /root/.kube/config
 aws configure set default.region $aws_region
-URL=$(grep 'Access the OpenShift web-console' /root/ocp4/.openshift_install.log |cut -d\" -f4 | cut -d: -f2-)
+if [ "$training_cert" -a "$training_key" ]; then
+  URL=console$cluster-$name.$ocp4_domain
+else
+  URL=$(grep 'Access the OpenShift web-console' /root/ocp4/.openshift_install.log |cut -d\" -f4 | cut -d: -f2-)
+fi
 echo "url $URL" >> /var/log/px-deploy/completed/tracking
 
 CRED=$(grep 'Login to the console' /root/ocp4/.openshift_install.log | cut -d\\ -f4 | cut -d\" -f2)
@@ -82,4 +112,47 @@ if [ $cloud = aws ]; then
     sed s/DOMAIN/$ocp4_domain/g /assets/external-dns.tmpl | kubectl apply -f -
     oc adm policy add-scc-to-user hostnetwork-v2 -z external-dns -n kube-system
     kubectl -n kube-system patch deploy external-dns --type=json -p='[{"op":"add","path":"/spec/template/spec/hostNetwork","value":true}]'
+fi
+
+if [ "$training_cert" -a "$training_key" ]; then
+oc create secret tls cert --cert=<(echo "$training_cert" | base64 -d) --key=<(echo "$training_key" | base64 -d) -n openshift-config
+ELB=$(oc get svc router-default -n openshift-ingress -o jsonpath='{.status.loadBalancer.ingress[0].hostname}')
+ZONE_ID=$(aws route53 list-hosted-zones-by-name --dns-name $ocp4_domain \
+  --query "HostedZones[?Name=='$ocp4_domain.' && Config.PrivateZone==\`false\`].Id" \
+  --output text | cut -d/ -f3)
+aws route53 change-resource-record-sets --hosted-zone-id "$ZONE_ID" --change-batch "$(cat <<EOF
+{
+  "Comment": "OpenShift console and oauth custom hostnames",
+  "Changes": [
+    {"Action": "UPSERT", "ResourceRecordSet": {
+      "Name": "console$cluster-$name.$ocp4_domain", "Type": "CNAME", "TTL": 300,
+      "ResourceRecords": [{"Value": "$ELB"}]}},
+    {"Action": "UPSERT", "ResourceRecordSet": {
+      "Name": "oauth$cluster-$name.$ocp4_domain", "Type": "CNAME", "TTL": 300,
+      "ResourceRecords": [{"Value": "$ELB"}]}}
+  ]
+}
+EOF
+)"
+oc patch ingress.config cluster --type=merge -p "$(cat <<EOF
+{
+  "spec": {
+    "componentRoutes": [
+      {
+        "name": "console",
+        "namespace": "openshift-console",
+        "hostname": "console${cluster}-${name}.${ocp4_domain}",
+        "servingCertKeyPairSecret": {"name": "cert"}
+      },
+      {
+        "name": "oauth-openshift",
+        "namespace": "openshift-authentication",
+        "hostname": "oauth${cluster}-${name}.${ocp4_domain}",
+        "servingCertKeyPairSecret": {"name": "cert"}
+      }
+    ]
+  }
+}
+EOF
+)"
 fi
