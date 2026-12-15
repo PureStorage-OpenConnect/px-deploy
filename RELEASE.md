@@ -1,3 +1,11 @@
+# 6.8.4
+## Fixes
+* fix pxcli install issue
+
+# 6.8.3
+## Fixes
+* update PXE / PXB / OCP Version to address security issues
+
 # 6.8.2
 ## Fixes
 * fix vsphere deployment issue
