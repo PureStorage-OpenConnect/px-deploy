@@ -47,7 +47,7 @@ vsphere_user: ""
 vsphere_password: ""
 vsphere_template: "pxdeploy-template"
 vsphere_datastore: ""
-vsphere_disks: "50"
+vsphere_disks: "64"
 vsphere_network: ""
 vsphere_memory: 8
 vsphere_cpu: 4
