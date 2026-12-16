@@ -1,0 +1,103 @@
+name: Release on VERSION change
+
+on:
+  push:
+    branches:
+      - master            
+    paths:
+      - VERSION
+
+permissions:
+  contents: write       # needed to push branches/tags and create releases
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Read version
+        id: version
+        run: |
+          VERSION="$(tr -d '[:space:]' < VERSION)"
+          if [ -z "$VERSION" ]; then
+            echo "::error::VERSION file is empty"
+            exit 1
+          fi
+          BRANCH="v${VERSION#v}"   # avoids "vv1.2.3" if VERSION already starts with v
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "branch=$BRANCH"   >> "$GITHUB_OUTPUT"
+          echo "Version: $VERSION / branch: $BRANCH"
+
+      - name: Make sure tag and branch don't exist yet
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/${{ steps.version.outputs.version }}" >/dev/null; then
+            echo "::error::Tag ${{ steps.version.outputs.version }} already exists"
+            exit 1
+          fi
+          if git ls-remote --exit-code --heads origin "refs/heads/${{ steps.version.outputs.branch }}" >/dev/null; then
+            echo "::error::Branch ${{ steps.version.outputs.branch }} already exists"
+            exit 1
+          fi
+
+      - name: Extract changelog from RELEASE.md
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          # Takes everything below the heading for this version, up to the next
+          # heading of the same or higher level. Accepts headings like:
+          #   # 1.2.3   # v1.2.3   # [1.2.3] - 2026-12-14   # 1.2.3 (Codename)
+          # Sub-headings (e.g. "## Added") inside the section are kept.
+          # Lines inside ``` code fences and "#123"-style references (no space
+          # after the #) are never treated as headings.
+          awk -v ver="${VERSION#v}" '
+            { sub(/\r$/, "") }   # tolerate Windows (CRLF) line endings
+            /^[ \t]*(```|~~~)/ { infence = !infence }
+            !infence && match($0, /^#+[ \t]/) {
+              lvl = RLENGTH - 1
+              if (found && lvl <= flvl) exit
+              if (!found) {
+                line = substr($0, lvl + 1)
+                gsub(/\[|\]/, "", line)
+                sub(/^[ \t]+/, "", line)
+                sub(/^[vV]/, "", line)
+                split(line, p, /[ \t]+/)
+                if (p[1] == ver) { found = 1; flvl = lvl; next }
+              }
+            }
+            found { print }
+          ' RELEASE.md > release_notes.md
+
+          # trim leading/trailing blank lines
+          sed -i -e '/./,$!d' release_notes.md
+          sed -i -e ':a' -e '/^\n*$/{$d;N;ba' -e '}' release_notes.md
+
+          if [ ! -s release_notes.md ]; then
+            echo "::error::No entry for version $VERSION found in RELEASE.md"
+            exit 1
+          fi
+          echo "----- Release notes -----"
+          cat release_notes.md
+
+      - name: Create branch and tag
+        run: |
+          git config user.name  "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git push origin "HEAD:refs/heads/${{ steps.version.outputs.branch }}"
+
+          git tag -a "${{ steps.version.outputs.version }}" -m "Release ${{ steps.version.outputs.version }}"
+          git push origin "refs/tags/${{ steps.version.outputs.version }}"
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.version.outputs.version }}" \
+            --draft \
+            --verify-tag \
+            --title "${{ steps.version.outputs.version }}" \
+            --notes-file release_notes.md
