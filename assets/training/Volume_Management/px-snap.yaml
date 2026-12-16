@@ -1,7 +1,9 @@
-apiVersion: volumesnapshot.external-storage.k8s.io/v1
+apiVersion: snapshot.storage.k8s.io/v1
 kind: VolumeSnapshot
 metadata:
   name: px-postgres-snapshot
   namespace: postgres
 spec:
-  persistentVolumeClaimName: postgres-data
+  volumeSnapshotClassName: px-vsc-local
+  source:
+    persistentVolumeClaimName: postgres-data
