@@ -1,6 +1,7 @@
 description: Two Cluster OCP with Backup & AsyncDR on a aws vm
 scripts: ["install-awscli","install-px", "licenses"]
 aws_type: "m6i.xlarge"
+aws_ebs: "gp3:150"
 platform: "ocp4"
 cloud: "aws"
 clusters: 2
@@ -10,5 +11,3 @@ cluster:
     scripts: ["helm-backup", "helm-backup-postinstall"]
   - id: 2
     scripts: ["clusterpair"]
-env:
-  cloud_drive: "type%3Dgp2%2Csize%3D150"

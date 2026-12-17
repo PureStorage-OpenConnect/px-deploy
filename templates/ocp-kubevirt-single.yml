@@ -2,9 +2,8 @@
 description: Cluster OCP Virtualization Demo on a AWS VM (nested virt)
 scripts: ["install-awscli","ocp-nested-virt","install-px", "install-virtctl","ocp-kubevirt","kubevirt-apps"]
 aws_type: "c8i.4xlarge"
+aws_ebs: "gp3:150"
 platform: "ocp4"
 cloud: "aws"
 clusters: 1
-env:
-  cloud_drive: "type%3Dgp2%2Csize%3D150"
 
