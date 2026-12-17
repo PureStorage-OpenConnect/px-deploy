@@ -5,7 +5,6 @@ nodes: 3
 scripts: ["install-awscli"]
 env:
   #licenses: "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
-  px_suffix: "c=metro-cluster&b=false"
   etcd: "EXTERNAL"
 cluster:
   - id: 1

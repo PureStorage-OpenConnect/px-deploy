@@ -1,1 +1,3 @@
-echo "portworx.io/misc-args: \"-cluster_domain cluster-$cluster\"" > /tmp/metro
+#echo "portworx.io/misc-args: \"-cluster_domain cluster-$cluster\"" > /tmp/metro
+#create file to let install-px setup correct clustername & clusterdomains
+touch /tmp/metro

@@ -37,6 +37,13 @@ resource "azurerm_kubernetes_cluster" "aks" {
     node_count = var.aks_nodes
     vm_size    = each.value
     tags       = var.azure_tags
+    node_labels = {
+      "portworx.io/provision-storage-node"="unsafe"
+    }
+  }
+
+  node_provisioning_profile {
+    default_node_pools = "Auto"
   }
 
   identity {

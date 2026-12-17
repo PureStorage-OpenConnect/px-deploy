@@ -50,6 +50,8 @@ type Config struct {
 	Nodes                    string
 	K8s_Version              string
 	Px_Version               string
+	PxCloudDrives            bool
+	Px_Store                 string
 	Pxd_uuid                 uuid.UUID
 	DryRun                   bool
 	NoSync                   bool
@@ -140,6 +142,34 @@ type Predelete_Status_Return struct {
 	errormsg string
 }
 
+type replacement struct {
+	pattern *regexp.Regexp
+	with    string
+}
+
+var replacements = []replacement{
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*aws_type:\s*)t3\.large[ \t]*$`),
+		with:    "${1}t3a.xlarge",
+	},
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*aws_ebs:\s*)"gp2:50"[ \t]*$`),
+		with:    `${1}"gp3:50"`,
+	},
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*azure_disks:\s*)"Standard_LRS:50"[ \t]*$`),
+		with:    `${1}"StandardSSD_LRS:50"`,
+	},
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*gcp_disks:\s*)"pd-standard:50"[ \t]*$`),
+		with:    `${1}"pd-balanced:50"`,
+	},
+	{
+		pattern: regexp.MustCompile(`(?m)^(\s*vsphere_cpu:\s*)2[ \t]*$`),
+		with:    `${1}4`,
+	},
+}
+
 var Reset = "\033[0m"
 var White = "\033[97m"
 var Red = "\033[31m"
@@ -188,6 +218,24 @@ func main() {
 
 			if config.Aws_Tags != "" {
 				fmt.Printf("Parameter 'aws_tags: %s' is deprecated and will be ignored. Please change to 'tags: %s'  in ~/.px-deploy/defaults.yml \n", config.Aws_Tags, config.Aws_Tags)
+			}
+
+			// px-deploy v7 needs new defaults for instances and disks
+			// fix this in-flight
+			if config.Px_Store != "v1" {
+				if (config.Aws_Type == "t3.large") || (config.Aws_Ebs == "gp2:50") || config.Gcp_Disks == "pd-standard:50" || config.Azure_Disks == "Standard_LRS:50" || config.Vsphere_Cpu == "2" {
+					fmt.Println("Found old resource default settings. Will replace now in defaults.yml")
+					changed, err := UpdateDefaults(&config)
+					if err != nil {
+						die(err.Error())
+					}
+					if changed {
+						fmt.Println("defaults.yml updated to new default resource values")
+						config = parse_yaml("defaults.yml")
+					}
+				}
+			} else {
+				fmt.Println("px_store=v1 is set. not checking/replacing new defaults.yml resource defaults")
 			}
 
 			check_for_recommended_settings(&config)
@@ -503,6 +551,7 @@ func main() {
 	cmdCreate.Flags().StringVarP(&flags.Nodes, "nodes", "N", "", "number of nodes to be deployed in each cluster (default "+defaults.Nodes+")")
 	cmdCreate.Flags().StringVarP(&flags.K8s_Version, "k8s_version", "k", "", "Kubernetes version to be deployed (default "+defaults.K8s_Version+")")
 	cmdCreate.Flags().StringVarP(&flags.Px_Version, "px_version", "P", "", "Portworx version to be deployed (default "+defaults.Px_Version+")")
+	cmdCreate.Flags().StringVarP(&flags.Px_Store, "px_store", "", "v2", " v1 | v2")
 	cmdCreate.Flags().StringVarP(&flags.Aws_Type, "aws_type", "", "", "AWS type for each node (default "+defaults.Aws_Type+")")
 	cmdCreate.Flags().StringVarP(&flags.Aws_Ebs, "aws_ebs", "", "", "space-separated list of EBS volumes to be attached to worker nodes, eg \"gp2:20 standard:30\" (default "+defaults.Aws_Ebs+")")
 	cmdCreate.Flags().StringVarP(&flags.Aws_Region, "aws_region", "", "", "AWS Region (default "+defaults.Aws_Region+")")
@@ -528,6 +577,7 @@ func main() {
 	cmdCreate.Flags().StringVarP(&flags.Ssh_Pub_Key, "ssh_pub_key", "", "", "ssh public key which will be added for root access on each node")
 	cmdCreate.Flags().StringVarP(&createEnv, "env", "e", "", "Comma-separated list of environment variables to be passed, for example foo=bar,abc=123")
 	cmdCreate.Flags().BoolVarP(&flags.DryRun, "dry_run", "d", false, "dry-run, create local files only. Works only on aws / azure")
+	cmdCreate.Flags().BoolVarP(&flags.PxCloudDrives, "pxclouddrives", "", true, "create px clouddrives. true | false")
 	cmdCreate.Flags().BoolVarP(&flags.NoSync, "no_sync", "", false, "do not sync assets/infra/scripts/templates from container to local dir, allows to change local scripts")
 	cmdCreate.Flags().BoolVarP(&flags.IgnoreVersion, "ignore_version", "", false, "ignore if not running the latest px-deploy release")
 	cmdCreate.Flags().BoolVarP(&flags.Lock, "lock", "", false, "protect deployment from deletion. run px-deploy unlock -n ... before deletion")
@@ -1807,6 +1857,7 @@ func write_nodescripts(config Config) {
 			}
 		}
 	}
+	tf_env_script = append(tf_env_script, "export pxclouddrives=\""+strconv.FormatBool(config.PxCloudDrives)+"\"\n"...)
 	tf_env_script = append(tf_env_script, "export pxd_uuid=\""+config.Pxd_uuid.String()+"\"\n"...)
 	// get cluster specific node overrides
 	// not possible to set in env as cloud-init doesnt seem to run on full bash, so array not working
@@ -2194,4 +2245,31 @@ func sync_repository() {
 	if errapply != nil {
 		fmt.Println(Red + "ERROR: failed to sync container repo to .px-deploy repo" + Reset)
 	}
+}
+
+func UpdateDefaults(config *Config) (bool, error) {
+	path := "defaults.yml"
+	info, err := os.Stat(path)
+	if err != nil {
+		return false, fmt.Errorf("stat %s: %w", path, err)
+	}
+
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return false, fmt.Errorf("read %s: %w", path, err)
+	}
+
+	updated := data
+	for _, r := range replacements {
+		updated = r.pattern.ReplaceAll(updated, []byte(r.with))
+	}
+
+	if string(updated) == string(data) {
+		return false, nil // nothing to replace
+	}
+
+	if err := os.WriteFile(path, updated, info.Mode().Perm()); err != nil {
+		return false, fmt.Errorf("write %s: %w", path, err)
+	}
+	return true, nil
 }

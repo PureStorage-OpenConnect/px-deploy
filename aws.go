@@ -33,17 +33,17 @@ func aws_create_variables(config *Config) []string {
 	var tf_cluster_nodes string
 	var tf_var_ebs []string
 	var tf_var_tags []string
-	// create EBS definitions
+	// create Terraform pre-provisioned EBS definitions (if clouddrives not used)
 	// split ebs definition by spaces and range the results
-
-	ebs := strings.Fields(config.Aws_Ebs)
-	for i, val := range ebs {
-		// split by : and create common .tfvars entry for all nodes
-		entry := strings.Split(val, ":")
-		tf_var_ebs = append(tf_var_ebs, fmt.Sprintf("      {\n        ebs_type = \"%s\"\n        ebs_size = \"%s\"\n        ebs_device_name = \"/dev/sd%c\"\n      },", entry[0], entry[1], i+98))
+	if !config.PxCloudDrives {
+		ebs := strings.Fields(config.Aws_Ebs)
+		for i, val := range ebs {
+			// split by : and create common .tfvars entry for all nodes
+			entry := strings.Split(val, ":")
+			tf_var_ebs = append(tf_var_ebs, fmt.Sprintf("      {\n        ebs_type = \"%s\"\n        ebs_size = \"%s\"\n        ebs_device_name = \"/dev/sd%c\"\n      },", entry[0], entry[1], i+98))
+		}
+		// other node ebs processing happens in cluster/node loop
 	}
-	// other node ebs processing happens in cluster/node loop
-
 	// AWS default tagging
 	tf_var_tags = append(tf_var_tags, "aws_tags = {")
 

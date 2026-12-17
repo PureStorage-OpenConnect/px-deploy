@@ -9,8 +9,8 @@ quiet: false
 tags: "project=pxdeploy"
 
 aws_region: eu-west-1
-aws_type: t3.large
-aws_ebs: "gp2:50"
+aws_type: t3a.xlarge
+aws_ebs: "gp3:50"
 aws_access_key_id: ""
 aws_secret_access_key: "" 
 eks_version: "1.35"
@@ -19,7 +19,7 @@ eks_version: "1.35"
 gcp_region: europe-north1
 gcp_zone: b
 gcp_type: n1-standard-4
-gcp_disks: "pd-standard:50"
+gcp_disks: "pd-balanced:50"
 gke_version: "1.35"
 #gcp_disks: "pd-standard:20 pd-ssd:30"
 #gcp_project: "px-deploy"
@@ -27,7 +27,7 @@ gke_version: "1.35"
 
 azure_region: uksouth
 azure_type: Standard_B2ms
-azure_disks: "Standard_LRS:50"
+azure_disks: "StandardSSD_LRS:50"
 #azure_disks: "Standard_LRS:50 Premium_LRS:50"
 azure_client_secret: ""
 azure_client_id: ""
@@ -50,7 +50,7 @@ vsphere_datastore: ""
 vsphere_disks: "64"
 vsphere_network: ""
 vsphere_memory: 8
-vsphere_cpu: 2
+vsphere_cpu: 4
 vsphere_repo: "https://px-deploy.s3.eu-west-1.amazonaws.com/templates/"
 #vsphere_folder: ""
 
