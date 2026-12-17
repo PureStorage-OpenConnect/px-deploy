@@ -3,12 +3,14 @@ kind: PersistentVolumeClaim
 metadata:
   name: px-postgres-snap-clone
   namespace: postgres
-  annotations:
-    snapshot.alpha.kubernetes.io/snapshot: px-postgres-snapshot
 spec:
+  storageClassName: px-postgres-sc
+  dataSource:
+    name: px-postgres-snapshot
+    kind: VolumeSnapshot
+    apiGroup: snapshot.storage.k8s.io
   accessModes:
-     - ReadWriteOnce
-  storageClassName: stork-snapshot-sc
+  - ReadWriteOnce
   resources:
     requests:
       storage: 2Gi
