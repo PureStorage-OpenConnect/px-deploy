@@ -1,0 +1,10 @@
+apiVersion: snapshot.storage.k8s.io/v1
+kind: VolumeSnapshotClass
+metadata:
+  name: px-vsc-cloud
+driver: pxd.portworx.com
+deletionPolicy: Delete
+parameters:
+  csi.openstorage.org/snapshot-type: cloud
+  csi.openstorage.org/snapshot-credential-id: minio
+  csi.openstorage.org/snapshot-incremental-count: "6"
