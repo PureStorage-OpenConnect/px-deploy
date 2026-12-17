@@ -15,6 +15,5 @@
 description: setup EKS cluster with PX as clusterpair migration target
 scripts: ["install-px", "eks-multicloud-target"]
 cloud: aws
+aws_ebs: "gp3:150"
 platform: eks
-env:
-  cloud_drive: "type%3Dgp2%2Csize%3D150"

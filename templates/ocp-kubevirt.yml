@@ -4,6 +4,7 @@
 description: Two Cluster OCP Virtualization Demo with Backup & AsyncDR on AWS VM (nested virt)
 scripts: ["install-awscli","ocp-nested-virt","install-px", "licenses","install-virtctl","ocp-kubevirt"]
 aws_type: "c8i.4xlarge"
+aws_ebs: "gp3:150"
 platform: "ocp4"
 cloud: "aws"
 clusters: 2
@@ -13,7 +14,6 @@ cluster:
   - id: 2
     scripts: ["clusterpair"]
 env:
-  cloud_drive: "type%3Dgp2%2Csize%3D150"
   #licenses: "XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX"
   #DR_BUCKET: "<YOUR BUCKET NAME>"
 

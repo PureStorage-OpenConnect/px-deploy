@@ -1,6 +1,7 @@
 description: Two Cluster OCP with IXP, ACM & AsyncDR 
 scripts: ["install-awscli"]
 aws_type: "m6i.xlarge"
+aws_ebs: "gp3:150"
 platform: "ocp4"
 cloud: "aws"
 clusters: 3
@@ -12,5 +13,3 @@ cluster:
     scripts: ["install-px", "licenses"]
   - id: 3
     scripts: ["install-px", "licenses"]
-env:
-  cloud_drive: "type%3Dgp2%2Csize%3D150"
