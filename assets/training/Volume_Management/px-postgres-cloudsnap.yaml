@@ -1,10 +1,9 @@
-apiVersion: volumesnapshot.external-storage.k8s.io/v1
+apiVersion: snapshot.storage.k8s.io/v1
 kind: VolumeSnapshot
 metadata:
-  name: postgres-snapshot
+  name: px-postgres-cloudsnap
   namespace: postgres
-  annotations:
-    portworx/snapshot-type: cloud
-    portworx/cloud-cred-id: minio
 spec:
-  persistentVolumeClaimName: postgres-data
+  volumeSnapshotClassName: px-vsc-cloud
+  source:
+    persistentVolumeClaimName: postgres-data
