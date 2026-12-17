@@ -83,7 +83,7 @@ else
 fi
 
 if [ "$promop" = false ] || [ "$platform" = ocp4 ]; then
-  STCYAML+=" | .monitoring.prometheus.enabled = false"
+  STCYAML+=" | .monitoring.prometheus.enabled = false | .monitoring.prometheus.exportMetrics = true"
 else 
   STCYAML+=" | .monitoring.prometheus.enabled = true | .monitoring.prometheus.exportMetrics = true"
 fi
