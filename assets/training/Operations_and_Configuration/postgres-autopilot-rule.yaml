@@ -3,6 +3,7 @@ kind: AutopilotRule
 metadata:
   name: postgres-resize
 spec:
+  pollInterval: 10
   selector:
     matchLabels:
       app: postgres
