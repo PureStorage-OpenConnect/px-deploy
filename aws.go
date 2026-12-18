@@ -457,6 +457,10 @@ func delete_elb_instances(vpc string, cfg aws.Config) {
 	}
 	wg.Wait()
 
+	// remove duplicate SGs (same SG may be attached to multiple ELBs)
+	slices.Sort(elb_sg_list)
+	elb_sg_list = slices.Compact(elb_sg_list)
+
 	//find LoadBalancer target groups associated with this VPC
 	fmt.Println("Deleting LoadBalancer Target Groups within VPC")
 	lbtg, err := elbv2client.DescribeTargetGroups(context.TODO(), &elasticloadbalancingv2.DescribeTargetGroupsInput{})
