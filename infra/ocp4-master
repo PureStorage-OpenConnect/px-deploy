@@ -26,6 +26,7 @@ cd /root/ocp4
 while [ ! -f "/tmp/ocp4-install-config.yaml" ]; do sleep 5; done
 cp /tmp/ocp4-install-config.yaml /root/ocp4/install-config.yaml
 
+if [ "$training_cert" -a "$training_key" ]; then
 cat <<EOF1 >/px-deploy/platform-delete/ocp4.sh
 ocp4_domain="$ocp4_domain"
 cluster="$cluster"
@@ -50,9 +51,13 @@ aws route53 change-resource-record-sets --hosted-zone-id "$ZONE_ID" --change-bat
 }
 EOF2
 )"
+EOF1
+fi
+
+cat <<EOF >>/px-deploy/platform-delete/ocp4.sh
 cd /root/ocp4
 openshift-install destroy cluster
-EOF1
+EOF
 
 openshift-install create cluster --log-level=debug
 if [ $? -ne 0 ]; then
